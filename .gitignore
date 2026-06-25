@@ -304,3 +304,6 @@ creds.env
 
 # Invoke overrides
 invoke.yml
+
+# Docker image exports
+*.tar
