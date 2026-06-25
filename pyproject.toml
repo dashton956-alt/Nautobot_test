@@ -8,9 +8,20 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = ">=3.10,<3.13"
-nautobot = "2.4.20"
+nautobot = "3.1.1"
 
 # nautobot-example-plugin = {path = "plugins/plugin_example", develop = true}
+nautobot-bgp-models = "^3.0.1"
+nautobot-firewall-models = "^3.0.0"
+nautobot-design-builder = "^3.0.0"
+nautobot-plugin-nornir = "^3.0.0"
+nautobot-golden-config = "^3.0.2"
+nautobot-capacity-metrics = "^4.0.0"
+nautobot-auto-provisioner = "^2.0.0"
+nautobot-ssot = "^4.1.0"
+nautobot-device-onboarding = "^5.2.1"
+nautobot-device-lifecycle-mgmt = "^4.0.1"
+nautobot-app-intent-networking = {version = "2.0.11", extras = ["all"]}
 
 [tool.poetry.group.dev.dependencies]
 invoke = "*"

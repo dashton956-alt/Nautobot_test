@@ -2,7 +2,10 @@
 
 from time import sleep
 import os
-import toml
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 from invoke import Collection, task as invoke_task
 
 
@@ -48,8 +51,8 @@ namespace.configure(
     }
 )
 
-with open("pyproject.toml", "r", encoding="utf8") as pyproject:
-    parsed_toml = toml.load(pyproject)
+with open("pyproject.toml", "rb") as pyproject:
+    parsed_toml = tomllib.load(pyproject)
 
 try:
     NAUTOBOT_VERSION = parsed_toml["tool"]["poetry"]["dependencies"]["nautobot"]["version"]
@@ -252,22 +255,36 @@ def import_nautobot_data(context):
     run_command(context, import_cmd)
 
 
+
 @task
 def db_export(context):
     """Export the database from the dev environment to nautobot.sql."""
     docker_compose(context, "up -d db")
-    sleep(2)  # Wait for the database to be ready
+    sleep(2)
 
     print("Exporting the database as an SQL dump...")
+
     if "docker-compose.mysql.yml" in context.nautobot_docker_compose.compose_files:
-        export_cmd = 'exec db sh -c "mysqldump -u \${NAUTOBOT_DB_USER} -p \${NAUTOBOT_DB_PASSWORD} \${NAUTOBOT_DB_NAME} nautobot > /tmp/nautobot.sql"'  # noqa: W605 pylint: disable=anomalous-backslash-in-string
-        copy_cmd = f"docker cp {context.nautobot_docker_compose.project_name}-db-1:/tmp/nautobot.sql nautobot.sql"
+        export_cmd = (
+            "exec db sh -c 'mysqldump -u $NAUTOBOT_DB_USER -p$NAUTOBOT_DB_PASSWORD "
+            "$NAUTOBOT_DB_NAME > /tmp/nautobot.sql'"
+        )
     else:
-        export_cmd = 'exec db sh -c "pg_dump -h localhost -d \${NAUTOBOT_DB_NAME} -U \${NAUTOBOT_DB_USER} > /tmp/nautobot.sql"'  # noqa: W605 pylint: disable=anomalous-backslash-in-string
-        copy_cmd = f"docker cp {context.nautobot_docker_compose.project_name}-db-1:/tmp/nautobot.sql nautobot.sql"
+        export_cmd = (
+            "exec db sh -c 'pg_dump -h localhost -U $POSTGRES_USER $POSTGRES_DB > /tmp/nautobot.sql'"
+        )
+
+    copy_cmd = (
+        f"docker cp {context.nautobot_docker_compose.project_name}-db-1:/tmp/nautobot.sql nautobot.sql"
+    )
+
     docker_compose(context, export_cmd, pty=True)
+
     print("Copying the SQL Dump locally...")
     context.run(copy_cmd)
+
+    print("Done ✅")
+
 
 
 @task
@@ -280,13 +297,24 @@ def db_import(context):
     sleep(2)
 
     print("Copying DB Dump to DB container...\n")
+
+    container = f"{context.nautobot_docker_compose.project_name}-db-1"
+
     if "docker-compose.mysql.yml" in context.nautobot_docker_compose.compose_files:
-        copy_cmd = f"docker cp nautobot.sql {context.nautobot_docker_compose.project_name}-db-1:/tmp/nautobot.sql"
-        import_cmd = 'exec db sh -c "mysql -u \${NAUTOBOT_DB_USER} -p \${NAUTOBOT_DB_PASSWORD} < /tmp/nautobot.sql"'  # noqa: W605 pylint: disable=anomalous-backslash-in-string
+        copy_cmd = f"docker cp nautobot.sql {container}:/tmp/nautobot.sql"
+        import_cmd = (
+            "exec db sh -c 'mysql -u $NAUTOBOT_DB_USER -p$NAUTOBOT_DB_PASSWORD "
+            "$NAUTOBOT_DB_NAME < /tmp/nautobot.sql'"
+        )
     else:
-        copy_cmd = f"docker cp nautobot.sql {context.nautobot_docker_compose.project_name}-db-1:/tmp/nautobot.sql"
-        import_cmd = 'exec db sh -c "psql -h localhost -U \${NAUTOBOT_DB_USER} < /tmp/nautobot.sql"'  # noqa: W605 pylint: disable=anomalous-backslash-in-string
+        copy_cmd = f"docker cp nautobot.sql {container}:/tmp/nautobot.sql"
+        import_cmd = (
+            "exec db sh -c 'psql -h localhost -U $POSTGRES_USER -d $POSTGRES_DB < /tmp/nautobot.sql'"
+        )
+
     context.run(copy_cmd)
 
     print("Importing DB...\n")
     docker_compose(context, import_cmd, pty=True)
+
+    print("Done ✅")
